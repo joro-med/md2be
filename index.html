@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Block Board — Medical School Deadline Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root{
+    --bg:#e9ecec;
+    --paper:#ffffff;
+    --ink:#1b2430;
+    --ink-soft:#5b6570;
+    --line:#c9d0d2;
+    --line-soft:#e2e6e7;
+    --accent:#2a6f6f;
+    --accent-dark:#1e4f4f;
+    --accent-tint:#e2eeed;
+    --warn:#c98a2c;
+    --warn-tint:#faf1e0;
+    --bad:#b6484f;
+    --bad-tint:#f8e6e7;
+    --good:#4f7942;
+    --good-tint:#e9f0e4;
+    --radius:6px;
+    --mono:'IBM Plex Mono', ui-monospace, monospace;
+    --sans:'IBM Plex Sans', system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important; transition:none !important;}
+  }
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:14px;
+    line-height:1.45;
+    min-height:100vh;
+  }
+  a{color:var(--accent-dark);}
+  button{font-family:inherit;cursor:pointer;}
+  input,select,textarea{font-family:inherit;font-size:inherit;color:inherit;}
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible{
+    outline:2px solid var(--accent-dark);
+    outline-offset:2px;
+  }
+
+  /* ---------- Layout shell ---------- */
+  .shell{max-width:1180px;margin:0 auto;padding:22px 20px 60px;}
+
+  header.top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:20px;
+    flex-wrap:wrap;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:14px;
+    margin-bottom:18px;
+  }
+  .brand-eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--accent-dark);
+    margin:0 0 4px;
+  }
+  .brand-title{
+    font-family:var(--mono);
+    font-weight:700;
+    font-size:26px;
+    margin:0;
+    letter-spacing:-.01em;
+  }
+  .brand-sub{
+    margin:4px 0 0;
+    color:var(--ink-soft);
+    font-size:12.5px;
+    max-width:46ch;
+  }
+  .top-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+
+  .btn{
+    border:1.5px solid var(--ink);
+    background:var(--paper);
+    color:var(--ink);
+    border-radius:var(--radius);
+    padding:7px 12px;
+    font-size:12.5px;
+    font-weight:600;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    text-decoration:none;
+    white-space:nowrap;
+  }
+  .btn:hover{background:var(--line-soft);}
+  .btn.primary{background:var(--accent);border-color:var(--accent-dark);color:#fff;}
+  .btn.primary:hover{background:var(--accent-dark);}
+  .btn.ghost{border-color:var(--line);color:var(--ink-soft);}
+  .btn.small{padding:4px 8px;font-size:11.5px;}
+  .btn.danger{border-color:var(--bad);color:var(--bad);}
+  .btn.danger:hover{background:var(--bad-tint);}
+  input[type=file]{display:none;}
+
+  /* ---------- Stat strip ---------- */
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+    margin-bottom:18px;
+  }
+  .stat{background:var(--paper);padding:12px 14px;}
+  .stat .n{font-family:var(--mono);font-size:22px;font-weight:700;line-height:1;}
+  .stat .l{font-size:11px;color:var(--ink-soft);margin-top:5px;text-transform:uppercase;letter-spacing:.06em;}
+  .stat.overdue .n{color:var(--bad);}
+  .stat.soon .n{color:var(--warn);}
+  .stat.done .n{color:var(--good);}
+
+  /* ---------- Block timeline signature ---------- */
+  .timeline-card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px 16px 16px;
+    margin-bottom:20px;
+  }
+  .timeline-head{
+    display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;
+    margin-bottom:10px;
+  }
+  .timeline-head h2{
+    font-family:var(--mono);font-size:13px;text-transform:uppercase;letter-spacing:.08em;margin:0;
+  }
+  .timeline-head span{font-size:11.5px;color:var(--ink-soft);}
+  .block-strip{display:flex;width:100%;border:1px solid var(--ink);border-radius:4px;overflow:hidden;height:34px;}
+  .seg{position:relative;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10.5px;font-weight:600;color:#fff;}
+  .seg.block{background:var(--accent);border-right:1px solid var(--paper);}
+  .seg.leap{background:var(--ink-soft);border-right:1px solid var(--paper);}
+  .seg:last-child{border-right:none;}
+  .strip-legend{display:flex;gap:16px;margin-top:8px;font-size:11px;color:var(--ink-soft);flex-wrap:wrap;}
+  .legend-swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
+
+  /* ---------- Main grid ---------- */
+  .main-grid{display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:start;}
+  @media (max-width:820px){ .main-grid{grid-template-columns:1fr;} }
+
+  .categories{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:10px;position:sticky;top:16px;}
+  .categories h3{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin:4px 6px 8px;color:var(--ink-soft);}
+  .cat-btn{
+    width:100%;text-align:left;border:none;background:transparent;
+    padding:8px 8px;border-radius:5px;font-size:13px;font-weight:600;
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    color:var(--ink);margin-bottom:2px;
+  }
+  .cat-btn:hover{background:var(--line-soft);}
+  .cat-btn.active{background:var(--accent-tint);color:var(--accent-dark);}
+  .cat-btn .dot{width:9px;height:9px;border-radius:50%;flex:none;}
+  .cat-btn .cnt{font-family:var(--mono);font-size:11px;color:var(--ink-soft);}
+  .cat-btn.active .cnt{color:var(--accent-dark);}
+  .cat-manage{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-soft);}
+
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px 18px;}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+  .panel-head h2{font-family:var(--mono);font-size:15px;margin:0;}
+  .panel-head .desc{font-size:12px;color:var(--ink-soft);margin-top:2px;}
+  .filters{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--ink-soft);}
+  .filters select{border:1px solid var(--line);border-radius:5px;padding:4px 6px;background:var(--paper);}
+
+  /* ---------- Item rows ---------- */
+  .item{
+    border:1px solid var(--line);
+    border-left:4px solid var(--line);
+    border-radius:5px;
+    padding:10px 12px;
+    margin-bottom:8px;
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:8px 12px;
+    background:var(--paper);
+  }
+  .item.status-overdue{border-left-color:var(--bad);background:var(--bad-tint);}
+  .item.status-soon{border-left-color:var(--warn);background:var(--warn-tint);}
+  .item.status-done{border-left-color:var(--good);opacity:.7;}
+  .item-main{display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .item-row1{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .item-name{
+    border:none;background:transparent;font-weight:600;font-size:13.5px;
+    padding:2px 4px;border-radius:4px;flex:1;min-width:120px;
+  }
+  .item-name:hover, .item-name:focus{background:var(--line-soft);}
+  .cat-chip{
+    font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.04em;
+    padding:2px 6px;border-radius:3px;color:#fff;flex:none;
+  }
+  .item-row2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ink-soft);}
+  .item-row2 label{display:flex;align-items:center;gap:5px;}
+  .item-row2 input[type=date], .item-row2 select{
+    border:1px solid var(--line);border-radius:4px;padding:3px 5px;font-size:12px;background:var(--paper);
+  }
+  .item-notes{
+    border:1px dashed var(--line-soft);border-radius:4px;padding:5px 7px;font-size:12px;
+    background:transparent;resize:vertical;width:100%;min-height:28px;color:var(--ink-soft);
+  }
+  .item-notes:focus{background:var(--paper);color:var(--ink);}
+  .badge{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:3px;white-space:nowrap;height:fit-content;}
+  .badge.overdue{background:var(--bad);color:#fff;}
+  .badge.soon{background:var(--warn);color:#fff;}
+  .badge.done{background:var(--good);color:#fff;}
+  .badge.later{background:var(--line);color:var(--ink-soft);}
+  .item-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none;}
+
+  .empty{padding:30px 10px;text-align:center;color:var(--ink-soft);font-size:13px;}
+  .add-row{
+    display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;
+    border-top:1px solid var(--line-soft);padding-top:12px;
+  }
+  .add-row input[type=text]{
+    flex:1;min-width:160px;border:1px solid var(--line);border-radius:5px;padding:7px 9px;font-size:13px;
+  }
+  .add-row input[type=date]{border:1px solid var(--line);border-radius:5px;padding:7px 9px;font-size:13px;}
+
+  /* ---------- Calendar sync panel ---------- */
+  .sync-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px;}
+  @media (max-width:820px){ .sync-grid{grid-template-columns:1fr;} }
+  .sync-card h3{font-family:var(--mono);font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px;}
+  .sync-card p{font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;}
+  .feed-list{list-style:none;margin:0 0 10px;padding:0;}
+  .feed-list li{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    border:1px solid var(--line-soft);border-radius:5px;padding:7px 9px;margin-bottom:6px;font-size:12.5px;
+  }
+  .feed-list code{font-family:var(--mono);font-size:10.5px;color:var(--ink-soft);}
+  .note-box{
+    background:var(--accent-tint);border:1px solid var(--accent);border-radius:5px;
+    padding:10px 12px;font-size:12px;color:var(--accent-dark);margin-top:10px;
+  }
+
+  /* ---------- Drive sync panel ---------- */
+  .drive-panel{margin-bottom:20px;}
+  .drive-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;}
+  .drive-row input[type=text]{
+    flex:1;min-width:220px;border:1px solid var(--line);border-radius:5px;padding:7px 9px;font-size:12.5px;font-family:var(--mono);
+  }
+  .status-pill{
+    font-family:var(--mono);font-size:11px;padding:4px 9px;border-radius:20px;
+    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  }
+  .status-pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor;}
+  .status-pill.off{background:var(--line-soft);color:var(--ink-soft);}
+  .status-pill.pending{background:var(--warn-tint);color:var(--warn);}
+  .status-pill.synced{background:var(--good-tint);color:var(--good);}
+  .status-pill.error{background:var(--bad-tint);color:var(--bad);}
+  .drive-setup{font-size:12px;color:var(--ink-soft);}
+  .drive-setup ol{margin:6px 0 0;padding-left:18px;}
+  .drive-setup li{margin-bottom:4px;}
+  .drive-setup code{font-family:var(--mono);background:var(--line-soft);padding:1px 4px;border-radius:3px;}
+  .host-warning{
+    background:var(--warn-tint);border:1px solid var(--warn);color:#7a5518;
+    border-radius:5px;padding:8px 10px;font-size:12px;margin-top:10px;display:none;
+  }
+
+  /* ---------- Version history modal ---------- */
+  .modal-overlay{
+    display:none;position:fixed;inset:0;background:rgba(27,36,48,.45);
+    align-items:center;justify-content:center;z-index:50;padding:16px;
+  }
+  .modal-overlay.open{display:flex;}
+  .modal-card{
+    background:var(--paper);border-radius:8px;max-width:520px;width:100%;
+    max-height:80vh;overflow:auto;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.25);
+  }
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+  .modal-head h3{font-family:var(--mono);font-size:14px;margin:0;}
+  .modal-note{font-size:12px;color:var(--ink-soft);margin:0 0 12px;}
+  .rev-row{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;
+    border:1px solid var(--line-soft);border-radius:5px;padding:8px 10px;margin-bottom:6px;font-size:12.5px;
+  }
+  .rev-empty{font-size:12.5px;color:var(--ink-soft);padding:10px 0;}
+
+  footer.foot{margin-top:26px;font-size:11.5px;color:var(--ink-soft);border-top:1px solid var(--line);padding-top:12px;}
+  footer.foot details summary{cursor:pointer;font-weight:600;color:var(--ink);}
+  footer.foot details p{margin:8px 0 0;}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="top">
+    <div>
+      <p class="brand-eyebrow">Configurable / local session tool</p>
+      <h1 class="brand-title">BLOCK BOARD</h1>
+      <p class="brand-sub">A deadline tracker shaped around the block-and-LEAP structure of a preclinical (Years 1–2) medical curriculum. Rename anything — none of the starting items are official dates.</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost small" id="btn-import">Import backup</button>
+      <input type="file" id="file-import" accept="application/json">
+      <button class="btn small" id="btn-export-json">Export backup (.json)</button>
+      <button class="btn primary small" id="btn-export-ics">Export all to calendar (.ics)</button>
+    </div>
+  </header>
+
+  <section class="panel drive-panel">
+    <div class="panel-head">
+      <div>
+        <h2>Sync — Google Drive</h2>
+        <div class="desc">Keeps one JSON file in your own Drive as the shared source of truth between iPhone and laptop. Nothing is sent anywhere until you connect.</div>
+      </div>
+      <span class="status-pill off" id="drive-status"><span class="dot"></span><span id="drive-status-text">Not connected</span></span>
+    </div>
+
+    <div class="drive-row">
+      <input type="text" id="drive-client-id" placeholder="Paste your Google OAuth Client ID here…">
+      <button class="btn primary small" id="btn-drive-connect">Connect Drive</button>
+      <button class="btn ghost small" id="btn-drive-disconnect" style="display:none;">Disconnect</button>
+      <button class="btn small" id="btn-drive-sync-now" style="display:none;">Sync now</button>
+      <button class="btn ghost small" id="btn-drive-history" style="display:none;">Version history</button>
+    </div>
+
+    <div class="host-warning" id="host-warning">
+      This page is currently open inside Claude's preview, which Google won't authorize for sign-in. Download this file and open it from a real <code>https://</code> address (see setup steps below) for Connect Drive to work.
+    </div>
+
+    <details class="drive-setup">
+      <summary>One-time setup (about 10 minutes, done once)</summary>
+      <ol>
+        <li>Host this file somewhere with a real address — <a href="https://pages.github.com/" target="_blank" rel="noopener">GitHub Pages</a>, Netlify, or Vercel all work and are free.</li>
+        <li>Go to the <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a> and create a new project.</li>
+        <li>Under <em>APIs &amp; Services → OAuth consent screen</em>, set it to <em>External</em>, fill in the required fields, and add yourself as a test user.</li>
+        <li>Under <em>APIs &amp; Services → Credentials</em>, click <em>Create Credentials → OAuth client ID</em>, type <em>Web application</em>.</li>
+        <li>Under <em>Authorized JavaScript origins</em>, add the address from step 1 (e.g. <code>https://yourname.github.io</code>).</li>
+        <li>Under <em>APIs &amp; Services → Library</em>, search for and enable the <em>Google Drive API</em>.</li>
+        <li>Copy the Client ID it gives you and paste it into the box above.</li>
+      </ol>
+      <p style="margin-top:8px;">This grants access only to files this page creates (the <code>drive.file</code> scope) — it can't see the rest of your Drive.</p>
+    </details>
+  </section>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="timeline-card">
+    <div class="timeline-head">
+      <h2>Stage 1 shape — illustrative</h2>
+      <span>Five 10-week blocks, each closed by a 2-week LEAP (Learning Enhancement &amp; Assessment Period)</span>
+    </div>
+    <div class="block-strip" id="block-strip"></div>
+    <div class="strip-legend">
+      <span><span class="legend-swatch" style="background:var(--accent)"></span>10-week instructional block</span>
+      <span><span class="legend-swatch" style="background:var(--ink-soft)"></span>2-week LEAP (exam/assessment period)</span>
+      <span style="margin-left:auto;">Not mapped to real calendar dates — check the Registrar's academic calendar for actual block start/end dates.</span>
+    </div>
+  </section>
+
+  <div class="main-grid">
+    <nav class="categories" id="categories"></nav>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 id="panel-title">All upcoming</h2>
+          <div class="desc" id="panel-desc">Every item with a deadline, soonest first.</div>
+        </div>
+        <div class="filters">
+          <label><input type="checkbox" id="hide-done"> Hide completed</label>
+          <select id="sort-select">
+            <option value="date">Sort: deadline</option>
+            <option value="name">Sort: name</option>
+            <option value="status">Sort: status</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="item-list"></div>
+
+      <div class="add-row">
+        <input type="text" id="new-item-name" placeholder="Add an item to this view (e.g. Block 3 exam)…">
+        <input type="date" id="new-item-date">
+        <button class="btn primary small" id="btn-add-item">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="sync-grid">
+    <div class="panel sync-card">
+      <h3>Google Calendar</h3>
+      <p>Each item below has an <strong>Add to Google</strong> link that opens a pre-filled event — no login or API key needed, and nothing is sent anywhere until you click it. For everything at once, use <strong>Export all to calendar (.ics)</strong> above, then in Google Calendar go to <em>Settings → Import &amp; export → Import</em> and select the downloaded file.</p>
+      <p style="margin-top:-4px;">To pull this list into Google automatically going forward, host this file yourself and add a small sync script — a static page like this can't reach Google's servers on its own without one.</p>
+    </div>
+    <div class="panel sync-card">
+      <h3>UConn Health calendars</h3>
+      <p>UConn publishes several official calendar feeds. Subscribing to these keeps administration-set dates (not your personal to‑dos) flowing in automatically:</p>
+      <ul class="feed-list">
+        <li>UConn Health Medical Education <code>calendar.uconn.edu</code></li>
+        <li>UConn Health Master Calendar <code>calendar.uconn.edu</code></li>
+        <li>UConn Health Grant Deadlines <code>calendar.uconn.edu</code></li>
+        <li>UConn Health Medical Dental Student Government <code>calendar.uconn.edu</code></li>
+      </ul>
+      <p><a href="https://calendar.uconn.edu/download" target="_blank" rel="noopener">Open calendar.uconn.edu/download →</a> pick the calendar(s) you want, then in Google Calendar go to <em>Settings → Add calendar → From URL</em> and paste the feed link. Blackboard due dates and Registrar exam dates aren't on this feed — those still need to be entered here or on Google Calendar by hand, since UConn doesn't currently publish them as a subscribable feed.</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <details>
+      <summary>How this data is stored</summary>
+      <p>Without Drive connected, everything lives only in this browser tab's memory — use <strong>Export backup (.json)</strong> before closing the tab, and <strong>Import backup</strong> to reload it. With Drive connected, every change is saved to one JSON file in your own Drive a couple of seconds after you stop typing, and reopening the tool on another device pulls that file back in automatically. Each item and category carries its own last-edited timestamp, so syncing merges record-by-record — the newest edit to a given item wins, rather than one device's whole list overwriting the other's. Deleting an item marks it rather than erasing it outright, so a deletion can't silently reappear after a sync; it just stops showing up in the list.</p>
+    </details>
+    <details style="margin-top:6px;">
+      <summary>What's confirmed vs. a starting guess</summary>
+      <p>The block/LEAP structure, course names, and compliance-system name (OCPC/Complio) reflect UConn School of Medicine's published M Delta curriculum and clinical-placement compliance pages. Exact dates, the TBL assessment format, and whether Complio applies identically to the MD program weren't independently confirmed — verify against your syllabus, the Registrar's academic calendar, and OME before relying on this for real deadlines.</p>
+    </details>
+  </footer>
+
+</div>
+
+<div class="modal-overlay" id="history-overlay">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Version history</h3>
+      <button class="btn ghost small" id="btn-history-close">Close</button>
+    </div>
+    <p class="modal-note">Restoring merges that version back in — anything edited more recently (on either device) is kept. This can bring back an accidental delete, but it won't force-erase newer work.</p>
+    <div id="history-list"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- Seed data ---------------- */
+  var CATS = [
+    {id:"coursework", name:"Coursework", color:"#2a6f6f"},
+    {id:"exams", name:"Assessments & Exams", color:"#b6484f"},
+    {id:"clinical", name:"Clinical Skills & Patient Contact", color:"#6a4c93"},
+    {id:"lab", name:"Lab & Simulation", color:"#3a6ea5"},
+    {id:"compliance", name:"Compliance (OCPC/Complio)", color:"#c98a2c"},
+    {id:"admin", name:"Administrative / Registrar", color:"#5b6570"},
+    {id:"financial", name:"Financial", color:"#4f7942"},
+    {id:"policy", name:"Professionalism / Policy", color:"#8a5a44"},
+    {id:"step1", name:"Step 1 Prep Runway", color:"#b6484f"},
+    {id:"optional", name:"Optional / Extracurricular", color:"#7d8a8a"}
+  ];
+
+  function seedItems(){
+    var mk = function(cat,name,notes){
+      return {id:uid(), cat:cat, name:name, deadline:"", status:"not-started", notes:notes||"", updatedAt:Date.now(), deleted:false};
+    };
+    return [
+      mk("coursework","Human Systems course — unit review","38-week course, year 1"),
+      mk("coursework","Human Development & Health — assignment","4 wks in Y1, 5-wk block start of Y2"),
+      mk("coursework","Mechanisms of Disease — unit review","30-week course, pathology/pathophys"),
+      mk("coursework","Principles of Clinical Medicine — assignment",""),
+      mk("coursework","CMPS session prep","Weekly 3-hr small group, both years"),
+
+      mk("exams","Block 1 exam (LEAP)",""),
+      mk("exams","Block 2 exam (LEAP)",""),
+      mk("exams","Block 3 exam (LEAP)",""),
+      mk("exams","Block 4 exam (LEAP)",""),
+      mk("exams","Block 5 exam (LEAP)",""),
+      mk("exams","TBL readiness assessment (iRAT/tRAT)","Format not independently confirmed — check syllabus"),
+
+      mk("clinical","CLIC continuity visit","Longitudinal continuity practice"),
+      mk("clinical","Student Continuity Practice session",""),
+      mk("clinical","Standardized patient feedback form due",""),
+
+      mk("lab","Anatomy lab session",""),
+      mk("lab","Simulation center session",""),
+      mk("lab","HSS interprofessional session",""),
+
+      mk("compliance","Immunization titers (MMR / Varicella / Hep B)","Positive titer required, not just proof of vaccination"),
+      mk("compliance","TB screening",""),
+      mk("compliance","BLS/CPR certification","AHA, in-person skills component — renews every 2 yrs"),
+      mk("compliance","Background check",""),
+      mk("compliance","Physical exam form",""),
+
+      mk("admin","Course registration",""),
+      mk("admin","Academic calendar block transition",""),
+
+      mk("financial","Tuition/fee payment",""),
+      mk("financial","FAFSA renewal",""),
+
+      mk("policy","Honor Code acknowledgment",""),
+      mk("policy","HIPAA / compliance training",""),
+
+      mk("step1","Step 1 study plan draft",""),
+      mk("step1","Step 1 registration",""),
+
+      mk("optional","Student government / committee commitment","")
+    ];
+  }
+
+  function uid(){
+    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8);
+  }
+
+  function touch(obj){ obj.updatedAt = Date.now(); return obj; }
+
+  // Fills in updatedAt/deleted on any record missing them (seed cats, older imports, etc.)
+  function normalize(list){
+    return (list||[]).map(function(x){
+      if(typeof x.updatedAt !== "number") x.updatedAt = 0;
+      if(typeof x.deleted !== "boolean") x.deleted = false;
+      return x;
+    });
+  }
+
+  // Last-writer-wins merge by id. Deletion is just a field, so it merges the same
+  // way as any other edit — whichever side touched the record more recently wins.
+  function mergeCollections(localList, remoteList){
+    var byId = {};
+    normalize(localList).forEach(function(x){ byId[x.id] = x; });
+    normalize(remoteList).forEach(function(r){
+      var l = byId[r.id];
+      if(!l || (r.updatedAt||0) > (l.updatedAt||0)){
+        byId[r.id] = r;
+      }
+    });
+    return Object.keys(byId).map(function(k){ return byId[k]; });
+  }
+
+  var state = {
+    cats: normalize(JSON.parse(JSON.stringify(CATS))).map(function(c){ if(!c.updatedAt) c.updatedAt = Date.now(); return c; }),
+    items: seedItems(),
+    activeCat: "all",
+    hideDone: false,
+    sort: "date"
+  };
+
+  /* ---------------- Helpers ---------------- */
+  function todayISO(){
+    var d = new Date();
+    return d.toISOString().slice(0,10);
+  }
+  function daysUntil(iso){
+    if(!iso) return null;
+    var today = new Date(todayISO()+"T00:00:00");
+    var target = new Date(iso+"T00:00:00");
+    return Math.round((target-today)/86400000);
+  }
+  function urgency(item){
+    if(item.status==="done") return "done";
+    if(!item.deadline) return "later";
+    var d = daysUntil(item.deadline);
+    if(d<0) return "overdue";
+    if(d<=7) return "soon";
+    return "later";
+  }
+  function catById(id){
+    for(var i=0;i<state.cats.length;i++){ if(state.cats[i].id===id) return state.cats[i]; }
+    return null;
+  }
+  function activeItems(){ return state.items.filter(function(it){ return !it.deleted; }); }
+  function activeCats(){ return state.cats.filter(function(c){ return !c.deleted; }); }
+  function escICS(s){
+    return String(s||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");
+  }
+  function isoNoDash(iso){ return iso.replace(/-/g,""); }
+  function addDaysISO(iso, n){
+    var d = new Date(iso+"T00:00:00");
+    d.setDate(d.getDate()+n);
+    return d.toISOString().slice(0,10);
+  }
+
+  /* ---------------- Rendering ---------------- */
+  function render(){
+    renderStats();
+    renderStrip();
+    renderCategories();
+    renderPanel();
+  }
+
+  function renderStats(){
+    var overdue=0, soon=0, done=0;
+    var items = activeItems();
+    var total = items.length;
+    items.forEach(function(it){
+      var u = urgency(it);
+      if(u==="overdue") overdue++;
+      if(u==="soon") soon++;
+      if(u==="done") done++;
+    });
+    var el = document.getElementById("stats");
+    el.innerHTML =
+      '<div class="stat"><div class="n">'+total+'</div><div class="l">Total items</div></div>'+
+      '<div class="stat overdue"><div class="n">'+overdue+'</div><div class="l">Overdue</div></div>'+
+      '<div class="stat soon"><div class="n">'+soon+'</div><div class="l">Due within 7 days</div></div>'+
+      '<div class="stat done"><div class="n">'+done+'</div><div class="l">Completed</div></div>';
+  }
+
+  function renderStrip(){
+    var el = document.getElementById("block-strip");
+    var html = "";
+    for(var i=1;i<=5;i++){
+      html += '<div class="seg block" style="flex:5;">Block '+i+' · 10 wks</div>';
+      html += '<div class="seg leap" style="flex:1;">LEAP</div>';
+    }
+    el.innerHTML = html;
+  }
+
+  function renderCategories(){
+    var el = document.getElementById("categories");
+    var html = '<h3>Views</h3>';
+    var items = activeItems();
+    var allCount = items.length;
+    html += catBtnHTML("all","All upcoming","#1b2430",allCount, state.activeCat==="all");
+    activeCats().forEach(function(c){
+      var count = items.filter(function(it){return it.cat===c.id;}).length;
+      html += catBtnHTML(c.id, c.name, c.color, count, state.activeCat===c.id);
+    });
+    html += '<div class="cat-manage"><button class="btn ghost small" id="btn-add-cat">+ Category</button></div>';
+    el.innerHTML = html;
+
+    Array.prototype.forEach.call(el.querySelectorAll("[data-cat]"), function(btn){
+      btn.addEventListener("click", function(){
+        state.activeCat = btn.getAttribute("data-cat");
+        render();
+      });
+    });
+    document.getElementById("btn-add-cat").addEventListener("click", addCategory);
+  }
+
+  function catBtnHTML(id,name,color,count,active){
+    return '<button class="cat-btn'+(active?' active':'')+'" data-cat="'+id+'">'+
+      '<span style="display:flex;align-items:center;gap:8px;min-width:0;">'+
+      '<span class="dot" style="background:'+color+'"></span>'+
+      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escapeHTML(name)+'</span></span>'+
+      '<span class="cnt">'+count+'</span></button>';
+  }
+
+  function escapeHTML(s){
+    var d=document.createElement("div"); d.textContent=s==null?"":s; return d.innerHTML;
+  }
+
+  function renderPanel(){
+    var title = document.getElementById("panel-title");
+    var desc = document.getElementById("panel-desc");
+    document.getElementById("hide-done").checked = state.hideDone;
+    document.getElementById("sort-select").value = state.sort;
+
+    var list = activeItems();
+    if(state.activeCat!=="all"){
+      list = list.filter(function(it){return it.cat===state.activeCat;});
+      var c = catById(state.activeCat);
+      title.textContent = c ? c.name : "Category";
+      desc.textContent = "Items filed under this category.";
+    } else {
+      title.textContent = "All upcoming";
+      desc.textContent = "Every item, soonest deadline first.";
+    }
+
+    if(state.hideDone){
+      list = list.filter(function(it){return it.status!=="done";});
+    }
+
+    list.sort(function(a,b){
+      if(state.sort==="name") return a.name.localeCompare(b.name);
+      if(state.sort==="status") return urgencyRank(a)-urgencyRank(b);
+      // date sort: items without a date go last
+      if(!a.deadline && !b.deadline) return 0;
+      if(!a.deadline) return 1;
+      if(!b.deadline) return -1;
+      return a.deadline.localeCompare(b.deadline);
+    });
+
+    var wrap = document.getElementById("item-list");
+    if(list.length===0){
+      wrap.innerHTML = '<div class="empty">Nothing here yet. Add an item below, or pick another view.</div>';
+      return;
+    }
+    wrap.innerHTML = list.map(renderItem).join("");
+
+    // wire up events
+    list.forEach(function(it){
+      var row = document.getElementById("row-"+it.id);
+      if(!row) return;
+      row.querySelector(".item-name").addEventListener("input", function(e){ it.name=e.target.value; touch(it); renderStats(); markDirty(); });
+      row.querySelector(".item-name").addEventListener("blur", function(){ renderPanel(); });
+      row.querySelector(".date-input").addEventListener("change", function(e){ it.deadline=e.target.value; touch(it); markDirty(); render(); });
+      row.querySelector(".status-input").addEventListener("change", function(e){ it.status=e.target.value; touch(it); markDirty(); render(); });
+      row.querySelector(".cat-input").addEventListener("change", function(e){ it.cat=e.target.value; touch(it); markDirty(); render(); });
+      row.querySelector(".item-notes").addEventListener("input", function(e){ it.notes=e.target.value; touch(it); markDirty(); });
+      row.querySelector(".btn-del").addEventListener("click", function(){
+        // Soft delete: keep the record with a fresh timestamp so sync can
+        // reconcile it correctly instead of a deleted row silently reappearing.
+        it.deleted = true;
+        touch(it);
+        markDirty();
+        render();
+      });
+      var gcal = row.querySelector(".btn-gcal");
+      if(gcal){
+        gcal.addEventListener("click", function(e){
+          e.preventDefault();
+          window.open(googleCalUrl(it), "_blank", "noopener");
+        });
+      }
+    });
+
+    document.getElementById("hide-done").onchange = function(e){ state.hideDone=e.target.checked; renderPanel(); };
+    document.getElementById("sort-select").onchange = function(e){ state.sort=e.target.value; renderPanel(); };
+  }
+
+  function urgencyRank(it){
+    var u = urgency(it);
+    return {overdue:0, soon:1, later:2, done:3}[u];
+  }
+
+  function renderItem(it){
+    var u = urgency(it);
+    var cat = catById(it.cat) || {name:"Uncategorized", color:"#888"};
+    var badge = {
+      overdue: '<span class="badge overdue">Overdue</span>',
+      soon: '<span class="badge soon">Due soon</span>',
+      later: '<span class="badge later">Scheduled</span>',
+      done: '<span class="badge done">Done</span>'
+    }[u];
+
+    var catOptions = activeCats().map(function(c){
+      return '<option value="'+c.id+'"'+(c.id===it.cat?' selected':'')+'>'+escapeHTML(c.name)+'</option>';
+    }).join("");
+
+    return ''+
+    '<div class="item status-'+u+'" id="row-'+it.id+'">'+
+      '<div class="item-main">'+
+        '<div class="item-row1">'+
+          '<span class="cat-chip" style="background:'+cat.color+'">'+escapeHTML(cat.name)+'</span>'+
+          '<input class="item-name" type="text" value="'+escapeHTML(it.name)+'" aria-label="Item name">'+
+        '</div>'+
+        '<div class="item-row2">'+
+          '<label>Deadline <input class="date-input" type="date" value="'+it.deadline+'"></label>'+
+          '<label>Status <select class="status-input">'+
+            '<option value="not-started"'+(it.status==="not-started"?' selected':'')+'>Not started</option>'+
+            '<option value="in-progress"'+(it.status==="in-progress"?' selected':'')+'>In progress</option>'+
+            '<option value="done"'+(it.status==="done"?' selected':'')+'>Done</option>'+
+          '</select></label>'+
+          '<label>Category <select class="cat-input">'+catOptions+'</select></label>'+
+        '</div>'+
+        '<textarea class="item-notes" placeholder="Notes…">'+escapeHTML(it.notes)+'</textarea>'+
+      '</div>'+
+      '<div class="item-actions">'+
+        badge+
+        (it.deadline ? '<button class="btn small btn-gcal" title="Add to Google Calendar">+ Google</button>' : '')+
+        '<button class="btn small danger btn-del">Delete</button>'+
+      '</div>'+
+    '</div>';
+  }
+
+  function addCategory(){
+    var name = prompt("New category name:");
+    if(!name) return;
+    var colors = ["#2a6f6f","#b6484f","#6a4c93","#3a6ea5","#c98a2c","#5b6570","#4f7942","#8a5a44","#7d8a8a"];
+    var color = colors[state.cats.length % colors.length];
+    var id = "cat-"+uid();
+    state.cats.push({id:id, name:name, color:color, updatedAt:Date.now(), deleted:false});
+    state.activeCat = id;
+    markDirty();
+    render();
+  }
+
+  document.getElementById("btn-add-item").addEventListener("click", function(){
+    var nameEl = document.getElementById("new-item-name");
+    var dateEl = document.getElementById("new-item-date");
+    var name = nameEl.value.trim();
+    if(!name) { nameEl.focus(); return; }
+    var cat = state.activeCat==="all" ? (state.cats[0] ? state.cats[0].id : "coursework") : state.activeCat;
+    state.items.push({id:uid(), cat:cat, name:name, deadline:dateEl.value||"", status:"not-started", notes:"", updatedAt:Date.now(), deleted:false});
+    nameEl.value=""; dateEl.value="";
+    markDirty();
+    render();
+  });
+
+  /* ---------------- Google Calendar link ---------------- */
+  function googleCalUrl(it){
+    var start = it.deadline;
+    var end = addDaysISO(start,1);
+    var params = new URLSearchParams({
+      action:"TEMPLATE",
+      text: it.name,
+      dates: isoNoDash(start)+"/"+isoNoDash(end),
+      details: (it.notes||"") + "\n\nCategory: " + ((catById(it.cat)||{}).name||"")
+    });
+    return "https://calendar.google.com/calendar/render?" + params.toString();
+  }
+
+  /* ---------------- ICS export ---------------- */
+  function buildICS(){
+    var lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Block Board//Med School Tracker//EN",
+      "CALSCALE:GREGORIAN"
+    ];
+    var stamp = new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
+    activeItems().forEach(function(it){
+      if(!it.deadline) return;
+      var end = addDaysISO(it.deadline,1);
+      lines.push("BEGIN:VEVENT");
+      lines.push("UID:"+it.id+"@block-board");
+      lines.push("DTSTAMP:"+stamp);
+      lines.push("DTSTART;VALUE=DATE:"+isoNoDash(it.deadline));
+      lines.push("DTEND;VALUE=DATE:"+isoNoDash(end));
+      lines.push("SUMMARY:"+escICS(it.name));
+      lines.push("DESCRIPTION:"+escICS((it.notes||"")+" | Category: "+((catById(it.cat)||{}).name||"")+" | Status: "+it.status));
+      lines.push("CATEGORIES:"+escICS((catById(it.cat)||{}).name||""));
+      lines.push("END:VEVENT");
+    });
+    lines.push("END:VCALENDAR");
+    return lines.join("\r\n");
+  }
+
+  function download(filename, text, mime){
+    var blob = new Blob([text], {type: mime||"text/plain"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 0);
+  }
+
+  document.getElementById("btn-export-ics").addEventListener("click", function(){
+    var withDates = activeItems().filter(function(it){return it.deadline;}).length;
+    if(withDates===0){ alert("No items have deadlines set yet — add some dates first."); return; }
+    download("block-board-deadlines.ics", buildICS(), "text/calendar");
+  });
+
+  document.getElementById("btn-export-json").addEventListener("click", function(){
+    download("block-board-backup.json", JSON.stringify({cats:state.cats, items:state.items}, null, 2), "application/json");
+  });
+
+  document.getElementById("btn-import").addEventListener("click", function(){
+    document.getElementById("file-import").click();
+  });
+  document.getElementById("file-import").addEventListener("change", function(e){
+    var file = e.target.files[0];
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var data = JSON.parse(reader.result);
+        if(!data.items || !data.cats) throw new Error("bad format");
+        // Merge rather than replace: an older backup can't accidentally erase
+        // newer edits that only exist on screen right now.
+        state.cats = mergeCollections(state.cats, data.cats);
+        state.items = mergeCollections(state.items, data.items);
+        state.activeCat = "all";
+        markDirty();
+        render();
+      }catch(err){
+        alert("Couldn't read that file — make sure it's a backup exported from this tool.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  /* ================= Google Drive sync ================= */
+  var DRIVE_FILE_NAME = "block-board-data.json";
+  var DRIVE_SCOPES = "https://www.googleapis.com/auth/drive.file email";
+  var LS_KEY_CLIENT_ID = "blockboard_drive_client_id";
+  var LS_KEY_TOKEN = "blockboard_drive_token";
+
+  var drive = {
+    connected:false,
+    tokenClient:null,
+    accessToken:null,
+    tokenExpiry:0,
+    fileId:null,
+    email:null,
+    saveTimer:null,
+    pendingSync:false
+  };
+
+  function safeLS(fn, fallback){
+    try{ return fn(); }catch(e){ return fallback; }
+  }
+
+  function setDriveStatus(mode, text){
+    var pill = document.getElementById("drive-status");
+    var label = document.getElementById("drive-status-text");
+    pill.className = "status-pill " + mode;
+    label.textContent = text;
+  }
+
+  function markDirty(){
+    if(!drive.connected) return;
+    drive.pendingSync = true;
+    if(!navigator.onLine){
+      setDriveStatus("pending","Offline — will sync when back online");
+      return;
+    }
+    setDriveStatus("pending","Unsaved changes…");
+    clearTimeout(drive.saveTimer);
+    drive.saveTimer = setTimeout(syncToDrive, 1500);
+  }
+
+  function isHttpOrigin(){
+    return window.location.protocol === "http:" || window.location.protocol === "https:";
+  }
+
+  function checkHostEnvironment(){
+    var warn = document.getElementById("host-warning");
+    if(!isHttpOrigin()){
+      warn.style.display = "block";
+      document.getElementById("btn-drive-connect").disabled = true;
+    }
+  }
+
+  // Restore a remembered Client ID (only meaningful once this file is hosted somewhere real)
+  document.getElementById("drive-client-id").value = safeLS(function(){
+    return localStorage.getItem(LS_KEY_CLIENT_ID) || "";
+  }, "");
+
+  document.getElementById("btn-drive-connect").addEventListener("click", function(){
+    var clientId = document.getElementById("drive-client-id").value.trim();
+    if(!clientId){ alert("Paste your Google OAuth Client ID first — see the setup steps below."); return; }
+    if(!isHttpOrigin()){ alert("This page needs to be hosted at a real https:// address before Google will allow sign-in. See the setup steps below."); return; }
+    if(typeof google === "undefined" || !google.accounts || !google.accounts.oauth2){
+      alert("Google's sign-in script hasn't loaded yet — check your internet connection and try again in a moment.");
+      return;
+    }
+    safeLS(function(){ localStorage.setItem(LS_KEY_CLIENT_ID, clientId); });
+
+    drive.tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: DRIVE_SCOPES,
+      callback: onDriveToken,
+      error_callback: function(err){
+        setDriveStatus("error","Sign-in failed");
+        console.error("Google sign-in error:", err);
+      }
+    });
+    setDriveStatus("pending","Signing in…");
+    drive.tokenClient.requestAccessToken({prompt:"consent"});
+  });
+
+  function onDriveToken(resp){
+    if(!resp || !resp.access_token){
+      setDriveStatus("error","Sign-in failed");
+      return;
+    }
+    drive.accessToken = resp.access_token;
+    drive.tokenExpiry = Date.now() + ((resp.expires_in||3600)*1000) - 30000;
+    drive.connected = true;
+    document.getElementById("btn-drive-connect").style.display = "none";
+    document.getElementById("btn-drive-disconnect").style.display = "";
+    document.getElementById("btn-drive-sync-now").style.display = "";
+    document.getElementById("btn-drive-history").style.display = "";
+    setDriveStatus("pending","Connected — checking Drive…");
+    fetchDriveIdentity();
+    findOrCreateDriveFile();
+  }
+
+  function driveHeaders(extra){
+    var h = {"Authorization":"Bearer "+drive.accessToken};
+    if(extra) for(var k in extra) h[k]=extra[k];
+    return h;
+  }
+
+  function fetchDriveIdentity(){
+    fetch("https://www.googleapis.com/oauth2/v3/userinfo", {headers:driveHeaders()})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(info){
+        if(info && info.email){
+          drive.email = info.email;
+        }
+      })
+      .catch(function(){ /* identity is cosmetic only, ignore failures */ });
+  }
+
+  // ---- Merge-first sync model -------------------------------------------
+  // There is no "which copy wins" prompt anywhere in this module. Every sync
+  // pulls the remote file, merges it into local state record-by-record using
+  // mergeCollections() (newest updatedAt per item/category wins), applies the
+  // result locally, then pushes the merged result back. This means neither
+  // device's data can be silently discarded by connecting or syncing.
+
+  function findOrCreateDriveFile(){
+    var q = encodeURIComponent("name='"+DRIVE_FILE_NAME+"' and trashed=false");
+    fetch("https://www.googleapis.com/drive/v3/files?q="+q+"&spaces=drive&fields=files(id,name,modifiedTime)", {
+      headers: driveHeaders()
+    })
+    .then(function(r){
+      if(!r.ok) throw new Error("Drive list failed: "+r.status);
+      return r.json();
+    })
+    .then(function(data){
+      var files = data.files || [];
+      if(files.length > 0){
+        drive.fileId = files[0].id;
+        pullMergePush();
+      } else {
+        createDriveFile();
+      }
+    })
+    .catch(function(err){
+      console.error(err);
+      setDriveStatus("error","Couldn't reach Drive");
+    });
+  }
+
+  function collectionsEqual(a,b){
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  function pullMergePush(){
+    fetch("https://www.googleapis.com/drive/v3/files/"+drive.fileId+"?alt=media", {headers:driveHeaders()})
+      .then(function(r){
+        if(r.status===404){ drive.fileId=null; return null; }
+        if(!r.ok) throw new Error("Drive download failed: "+r.status);
+        return r.json();
+      })
+      .then(function(remote){
+        if(remote===null){ createDriveFile(); return; }
+        if(remote && remote.cats && remote.items){
+          var mergedCats = mergeCollections(state.cats, remote.cats);
+          var mergedItems = mergeCollections(state.items, remote.items);
+          var changed = !collectionsEqual(state.cats, mergedCats) || !collectionsEqual(state.items, mergedItems);
+          state.cats = mergedCats;
+          state.items = mergedItems;
+          if(changed){ render(); }
+        }
+        pushMergedToDrive();
+      })
+      .catch(function(err){
+        console.error(err);
+        drive.pendingSync = true;
+        setDriveStatus("error", navigator.onLine ? "Couldn't reach Drive — will retry" : "Offline — will sync when back online");
+      });
+  }
+
+  function pushMergedToDrive(){
+    var content = JSON.stringify({cats:state.cats, items:state.items});
+    fetch("https://www.googleapis.com/upload/drive/v3/files/"+drive.fileId+"?uploadType=media", {
+      method:"PATCH",
+      headers: driveHeaders({"Content-Type":"application/json"}),
+      body: content
+    })
+    .then(function(r){
+      if(!r.ok) throw new Error("Drive save failed: "+r.status);
+      drive.pendingSync = false;
+      setDriveStatus("synced","Synced " + new Date().toLocaleTimeString());
+    })
+    .catch(function(err){
+      console.error(err);
+      drive.pendingSync = true;
+      setDriveStatus("error", navigator.onLine ? "Couldn't save — will retry" : "Offline — will sync when back online");
+    });
+  }
+
+  function createDriveFile(){
+    var boundary = "blockboard-" + Date.now();
+    var metadata = {name: DRIVE_FILE_NAME, mimeType: "application/json"};
+    var content = JSON.stringify({cats:state.cats, items:state.items});
+    var body =
+      "--"+boundary+"\r\n"+
+      "Content-Type: application/json; charset=UTF-8\r\n\r\n"+
+      JSON.stringify(metadata)+"\r\n"+
+      "--"+boundary+"\r\n"+
+      "Content-Type: application/json\r\n\r\n"+
+      content+"\r\n"+
+      "--"+boundary+"--";
+
+    fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+      method:"POST",
+      headers: driveHeaders({"Content-Type":"multipart/related; boundary=\""+boundary+"\""}),
+      body: body
+    })
+    .then(function(r){
+      if(!r.ok) throw new Error("Drive create failed: "+r.status);
+      return r.json();
+    })
+    .then(function(data){
+      drive.fileId = data.id;
+      drive.pendingSync = false;
+      setDriveStatus("synced","Synced just now");
+    })
+    .catch(function(err){
+      console.error(err);
+      drive.pendingSync = true;
+      setDriveStatus("error", navigator.onLine ? "Couldn't create Drive file — will retry" : "Offline — will sync when back online");
+    });
+  }
+
+  function ensureFreshToken(cb){
+    if(Date.now() < drive.tokenExpiry){ cb(); return; }
+    drive.tokenClient.callback = function(resp){
+      drive.accessToken = resp.access_token;
+      drive.tokenExpiry = Date.now() + ((resp.expires_in||3600)*1000) - 30000;
+      cb();
+    };
+    drive.tokenClient.requestAccessToken({prompt:""});
+  }
+
+  function syncToDrive(){
+    if(!drive.connected) return;
+    if(!navigator.onLine){
+      drive.pendingSync = true;
+      setDriveStatus("pending","Offline — will sync when back online");
+      return;
+    }
+    if(!drive.fileId){ createDriveFile(); return; }
+    ensureFreshToken(function(){
+      setDriveStatus("pending","Saving…");
+      pullMergePush();
+    });
+  }
+
+  document.getElementById("btn-drive-sync-now").addEventListener("click", function(){
+    clearTimeout(drive.saveTimer);
+    syncToDrive();
+  });
+
+  document.getElementById("btn-drive-disconnect").addEventListener("click", function(){
+    if(drive.accessToken && google.accounts && google.accounts.oauth2){
+      google.accounts.oauth2.revoke(drive.accessToken, function(){});
+    }
+    drive.connected = false;
+    drive.accessToken = null;
+    drive.fileId = null;
+    drive.pendingSync = false;
+    document.getElementById("btn-drive-connect").style.display = "";
+    document.getElementById("btn-drive-disconnect").style.display = "none";
+    document.getElementById("btn-drive-sync-now").style.display = "none";
+    document.getElementById("btn-drive-history").style.display = "none";
+    setDriveStatus("off","Not connected");
+  });
+
+  // ---- Offline queue -------------------------------------------------
+  window.addEventListener("online", function(){
+    if(drive.connected && drive.pendingSync){
+      setDriveStatus("pending","Back online — syncing…");
+      syncToDrive();
+    }
+  });
+  window.addEventListener("offline", function(){
+    if(drive.connected){
+      setDriveStatus("pending","Offline — changes saved locally");
+    }
+  });
+  // Safety net in case a network comes back without firing an 'online' event.
+  setInterval(function(){
+    if(drive.connected && drive.pendingSync && navigator.onLine){
+      syncToDrive();
+    }
+  }, 25000);
+
+  // ---- Version history (Drive keeps a revision on every save) --------
+  function fetchRevisions(){
+    if(!drive.fileId){ alert("Nothing has synced yet, so there's no history."); return; }
+    ensureFreshToken(function(){
+      fetch("https://www.googleapis.com/drive/v3/files/"+drive.fileId+"/revisions?fields=revisions(id,modifiedTime)", {
+        headers: driveHeaders()
+      })
+      .then(function(r){
+        if(!r.ok) throw new Error("Revisions fetch failed: "+r.status);
+        return r.json();
+      })
+      .then(function(data){
+        renderHistoryList((data.revisions||[]).slice().reverse());
+        document.getElementById("history-overlay").classList.add("open");
+      })
+      .catch(function(err){
+        console.error(err);
+        alert("Couldn't load version history from Drive right now.");
+      });
+    });
+  }
+
+  function renderHistoryList(revisions){
+    var el = document.getElementById("history-list");
+    if(revisions.length===0){
+      el.innerHTML = '<div class="rev-empty">No earlier versions yet — Drive keeps one each time this syncs, so check back after a few edits.</div>';
+      return;
+    }
+    el.innerHTML = revisions.map(function(rev){
+      return '<div class="rev-row"><span>'+new Date(rev.modifiedTime).toLocaleString()+'</span>'+
+        '<button class="btn small" data-rev="'+rev.id+'">Restore</button></div>';
+    }).join("");
+    Array.prototype.forEach.call(el.querySelectorAll("[data-rev]"), function(btn){
+      btn.addEventListener("click", function(){ restoreRevision(btn.getAttribute("data-rev")); });
+    });
+  }
+
+  function restoreRevision(revisionId){
+    ensureFreshToken(function(){
+      fetch("https://www.googleapis.com/drive/v3/files/"+drive.fileId+"/revisions/"+revisionId+"?alt=media", {
+        headers: driveHeaders()
+      })
+      .then(function(r){
+        if(!r.ok) throw new Error("Revision fetch failed: "+r.status);
+        return r.json();
+      })
+      .then(function(data){
+        if(data && data.cats && data.items){
+          state.cats = mergeCollections(state.cats, data.cats);
+          state.items = mergeCollections(state.items, data.items);
+          render();
+          markDirty();
+        }
+        document.getElementById("history-overlay").classList.remove("open");
+      })
+      .catch(function(err){
+        console.error(err);
+        alert("Couldn't restore that version — try again in a moment.");
+      });
+    });
+  }
+
+  document.getElementById("btn-drive-history").addEventListener("click", fetchRevisions);
+  document.getElementById("btn-history-close").addEventListener("click", function(){
+    document.getElementById("history-overlay").classList.remove("open");
+  });
+  document.getElementById("history-overlay").addEventListener("click", function(e){
+    if(e.target.id === "history-overlay") e.currentTarget.classList.remove("open");
+  });
+
+  checkHostEnvironment();
+
+  render();
+})();
+</script>
+</body>
+</html>
