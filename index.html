@@ -314,22 +314,22 @@
   <section class="panel drive-panel">
     <div class="panel-head">
       <div>
-        <h2>Sync — Google Drive</h2>
-        <div class="desc">Keeps one JSON file in your own Drive as the shared source of truth between iPhone and laptop. Nothing is sent anywhere until you connect.</div>
+        <h2>Sync — Google Drive &amp; Calendar</h2>
+        <div class="desc">Keeps one JSON file in your own Drive as the shared source of truth between iPhone and laptop, and mirrors every deadline into a dedicated "Block Board Deadlines" calendar. Nothing is sent anywhere until you connect.</div>
       </div>
       <span class="status-pill off" id="drive-status"><span class="dot"></span><span id="drive-status-text">Not connected</span></span>
     </div>
 
     <div class="drive-row">
       <input type="text" id="drive-client-id" placeholder="Paste your Google OAuth Client ID here…">
-      <button class="btn primary small" id="btn-drive-connect">Connect Drive</button>
+      <button class="btn primary small" id="btn-drive-connect">Connect Google</button>
       <button class="btn ghost small" id="btn-drive-disconnect" style="display:none;">Disconnect</button>
       <button class="btn small" id="btn-drive-sync-now" style="display:none;">Sync now</button>
       <button class="btn ghost small" id="btn-drive-history" style="display:none;">Version history</button>
     </div>
 
     <div class="host-warning" id="host-warning">
-      This page is currently open inside Claude's preview, which Google won't authorize for sign-in. Download this file and open it from a real <code>https://</code> address (see setup steps below) for Connect Drive to work.
+      This page is currently open inside Claude's preview, which Google won't authorize for sign-in. Download this file and open it from a real <code>https://</code> address (see setup steps below) for Connect Google to work.
     </div>
 
     <details class="drive-setup">
@@ -337,13 +337,14 @@
       <ol>
         <li>Host this file somewhere with a real address — <a href="https://pages.github.com/" target="_blank" rel="noopener">GitHub Pages</a>, Netlify, or Vercel all work and are free.</li>
         <li>Go to the <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a> and create a new project.</li>
-        <li>Under <em>APIs &amp; Services → OAuth consent screen</em>, set it to <em>External</em>, fill in the required fields, and add yourself as a test user.</li>
-        <li>Under <em>APIs &amp; Services → Credentials</em>, click <em>Create Credentials → OAuth client ID</em>, type <em>Web application</em>.</li>
-        <li>Under <em>Authorized JavaScript origins</em>, add the address from step 1 (e.g. <code>https://yourname.github.io</code>).</li>
-        <li>Under <em>APIs &amp; Services → Library</em>, search for and enable the <em>Google Drive API</em>.</li>
+        <li>Search the console for <em>Enabled APIs &amp; services</em> → enable both the <em>Google Drive API</em> and the <em>Google Calendar API</em>.</li>
+        <li>Search for <em>Google Auth Platform</em> → <em>Branding</em> → click <em>Get started</em>, choose <em>External</em>, fill in the short form.</li>
+        <li>Under the <em>Audience</em> tab, add yourself as a <em>Test user</em>. Leave the app in Testing status — no need to publish it for personal use.</li>
+        <li>Under the <em>Data Access</em> tab, add the Drive scope described as "See, create, and delete only the specific Google Drive files you use with this app," the Calendar scope described as "Make secondary Google calendars, and see, create, change, and delete events on them," and the <em>email</em> scope.</li>
+        <li>Under the <em>Clients</em> tab, create a client → type <em>Web application</em> → add the address from step 1 under <em>Authorized JavaScript origins</em>.</li>
         <li>Copy the Client ID it gives you and paste it into the box above.</li>
       </ol>
-      <p style="margin-top:8px;">This grants access only to files this page creates (the <code>drive.file</code> scope) — it can't see the rest of your Drive.</p>
+      <p style="margin-top:8px;">This grants access only to files this page creates (<code>drive.file</code>) and a single calendar it creates for you (<code>calendar.app.created</code>) — it can't see the rest of your Drive or your existing calendars.</p>
     </details>
   </section>
 
@@ -394,8 +395,8 @@
   <section class="sync-grid">
     <div class="panel sync-card">
       <h3>Google Calendar</h3>
-      <p>Each item below has an <strong>Add to Google</strong> link that opens a pre-filled event — no login or API key needed, and nothing is sent anywhere until you click it. For everything at once, use <strong>Export all to calendar (.ics)</strong> above, then in Google Calendar go to <em>Settings → Import &amp; export → Import</em> and select the downloaded file.</p>
-      <p style="margin-top:-4px;">To pull this list into Google automatically going forward, host this file yourself and add a small sync script — a static page like this can't reach Google's servers on its own without one.</p>
+      <p>Connect Google in the sync panel above and every deadline mirrors automatically into a dedicated "Block Board Deadlines" calendar — no per-item clicking needed. Editing an event inside Google Calendar itself doesn't sync back; Block Board stays the source of truth.</p>
+      <p style="margin-top:-4px;">Prefer not to connect? Each item below still has an <strong>Add to Google</strong> link for a one-off pre-filled event, or use <strong>Export all to calendar (.ics)</strong> above and import it manually via <em>Settings → Import &amp; export → Import</em>.</p>
     </div>
     <div class="panel sync-card">
       <h3>UConn Health calendars</h3>
@@ -454,7 +455,7 @@
 
   function seedItems(){
     var mk = function(cat,name,notes){
-      return {id:uid(), cat:cat, name:name, deadline:"", status:"not-started", notes:notes||"", updatedAt:Date.now(), deleted:false};
+      return {id:uid(), cat:cat, name:name, deadline:"", status:"not-started", notes:notes||"", updatedAt:Date.now(), deleted:false, gcalEventId:null, gcalSyncedAt:0};
     };
     return [
       mk("coursework","Human Systems course — unit review","38-week course, year 1"),
@@ -511,6 +512,8 @@
     return (list||[]).map(function(x){
       if(typeof x.updatedAt !== "number") x.updatedAt = 0;
       if(typeof x.deleted !== "boolean") x.deleted = false;
+      if(typeof x.gcalEventId === "undefined") x.gcalEventId = null;
+      if(typeof x.gcalSyncedAt !== "number") x.gcalSyncedAt = 0;
       return x;
     });
   }
@@ -774,7 +777,7 @@
     var name = nameEl.value.trim();
     if(!name) { nameEl.focus(); return; }
     var cat = state.activeCat==="all" ? (state.cats[0] ? state.cats[0].id : "coursework") : state.activeCat;
-    state.items.push({id:uid(), cat:cat, name:name, deadline:dateEl.value||"", status:"not-started", notes:"", updatedAt:Date.now(), deleted:false});
+    state.items.push({id:uid(), cat:cat, name:name, deadline:dateEl.value||"", status:"not-started", notes:"", updatedAt:Date.now(), deleted:false, gcalEventId:null, gcalSyncedAt:0});
     nameEl.value=""; dateEl.value="";
     markDirty();
     render();
@@ -864,9 +867,10 @@
     e.target.value = "";
   });
 
-  /* ================= Google Drive sync ================= */
+  /* ================= Google Drive + Calendar sync ================= */
   var DRIVE_FILE_NAME = "block-board-data.json";
-  var DRIVE_SCOPES = "https://www.googleapis.com/auth/drive.file email";
+  var CALENDAR_NAME = "Block Board Deadlines";
+  var DRIVE_SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.app.created email";
   var LS_KEY_CLIENT_ID = "blockboard_drive_client_id";
   var LS_KEY_TOKEN = "blockboard_drive_token";
 
@@ -876,6 +880,7 @@
     accessToken:null,
     tokenExpiry:0,
     fileId:null,
+    calendarId:null,
     email:null,
     saveTimer:null,
     pendingSync:false
@@ -1000,7 +1005,7 @@
         drive.fileId = files[0].id;
         pullMergePush();
       } else {
-        createDriveFile();
+        ensureCalendar().then(syncCalendarEvents).then(createDriveFile);
       }
     })
     .catch(function(err){
@@ -1021,16 +1026,20 @@
         return r.json();
       })
       .then(function(remote){
-        if(remote===null){ createDriveFile(); return; }
+        if(remote===null){ ensureCalendar().then(syncCalendarEvents).then(createDriveFile); return; }
+        var changed = false;
         if(remote && remote.cats && remote.items){
           var mergedCats = mergeCollections(state.cats, remote.cats);
           var mergedItems = mergeCollections(state.items, remote.items);
-          var changed = !collectionsEqual(state.cats, mergedCats) || !collectionsEqual(state.items, mergedItems);
+          changed = !collectionsEqual(state.cats, mergedCats) || !collectionsEqual(state.items, mergedItems);
           state.cats = mergedCats;
           state.items = mergedItems;
-          if(changed){ render(); }
         }
-        pushMergedToDrive();
+        // First device to create the calendar wins; every other device just
+        // adopts its id from the synced file instead of making a second one.
+        if(remote && remote.calendarId && !drive.calendarId){ drive.calendarId = remote.calendarId; }
+        if(changed){ render(); }
+        return ensureCalendar().then(syncCalendarEvents).then(pushMergedToDrive);
       })
       .catch(function(err){
         console.error(err);
@@ -1040,7 +1049,7 @@
   }
 
   function pushMergedToDrive(){
-    var content = JSON.stringify({cats:state.cats, items:state.items});
+    var content = JSON.stringify({cats:state.cats, items:state.items, calendarId: drive.calendarId||null});
     fetch("https://www.googleapis.com/upload/drive/v3/files/"+drive.fileId+"?uploadType=media", {
       method:"PATCH",
       headers: driveHeaders({"Content-Type":"application/json"}),
@@ -1061,7 +1070,7 @@
   function createDriveFile(){
     var boundary = "blockboard-" + Date.now();
     var metadata = {name: DRIVE_FILE_NAME, mimeType: "application/json"};
-    var content = JSON.stringify({cats:state.cats, items:state.items});
+    var content = JSON.stringify({cats:state.cats, items:state.items, calendarId: drive.calendarId||null});
     var body =
       "--"+boundary+"\r\n"+
       "Content-Type: application/json; charset=UTF-8\r\n\r\n"+
@@ -1092,6 +1101,102 @@
     });
   }
 
+  // ---- Calendar reconciliation (one-way: this tool → Calendar) ----------
+  // Editing an event inside Google Calendar itself doesn't flow back here;
+  // Block Board stays the source of truth and Calendar just mirrors it.
+
+  function ensureCalendar(){
+    if(drive.calendarId) return Promise.resolve();
+    return fetch("https://www.googleapis.com/calendar/v3/calendars", {
+      method:"POST",
+      headers: driveHeaders({"Content-Type":"application/json"}),
+      body: JSON.stringify({summary: CALENDAR_NAME})
+    })
+    .then(function(r){
+      if(!r.ok) throw new Error("Calendar create failed: "+r.status);
+      return r.json();
+    })
+    .then(function(cal){ drive.calendarId = cal.id; })
+    .catch(function(err){
+      // Don't let a Calendar hiccup block Drive sync — it just stays off
+      // until the next sync attempt tries ensureCalendar() again.
+      console.error("Couldn't create calendar:", err);
+    });
+  }
+
+  function buildEventDescription(it){
+    var parts = [];
+    if(it.notes) parts.push(it.notes);
+    parts.push("Category: " + ((catById(it.cat)||{}).name||""));
+    parts.push("Status: " + it.status);
+    parts.push("Synced from Block Board — edits here don't sync back; edit in Block Board instead.");
+    return parts.join("\n");
+  }
+
+  function upsertCalendarEvent(it){
+    var end = addDaysISO(it.deadline,1);
+    var body = {
+      summary: it.name,
+      description: buildEventDescription(it),
+      start: {date: it.deadline},
+      end: {date: end}
+    };
+    var base = "https://www.googleapis.com/calendar/v3/calendars/"+encodeURIComponent(drive.calendarId)+"/events";
+    var url = it.gcalEventId ? base+"/"+it.gcalEventId : base;
+    var method = it.gcalEventId ? "PATCH" : "POST";
+    return fetch(url, {method:method, headers:driveHeaders({"Content-Type":"application/json"}), body:JSON.stringify(body)})
+      .then(function(r){
+        if(r.status===404 && it.gcalEventId){
+          // The event was removed on the Calendar side — recreate it fresh.
+          it.gcalEventId = null;
+          return upsertCalendarEvent(it);
+        }
+        if(!r.ok) throw new Error("Calendar upsert failed: "+r.status);
+        return r.json();
+      })
+      .then(function(data){
+        if(data && data.id){ it.gcalEventId = data.id; }
+        it.gcalSyncedAt = Date.now();
+      })
+      .catch(function(err){ console.error("Calendar sync error for", it.name, err); });
+  }
+
+  function deleteCalendarEvent(eventId){
+    return fetch("https://www.googleapis.com/calendar/v3/calendars/"+encodeURIComponent(drive.calendarId)+"/events/"+eventId, {
+      method:"DELETE", headers: driveHeaders()
+    })
+    .then(function(r){
+      if(!r.ok && r.status!==410 && r.status!==404) throw new Error("Calendar delete failed: "+r.status);
+    })
+    .catch(function(err){ console.error("Calendar delete error:", err); });
+  }
+
+  function syncCalendarEvents(){
+    if(!drive.calendarId) return Promise.resolve();
+    var toDelete = [];
+    var toUpsert = [];
+    state.items.forEach(function(it){
+      var wantsEvent = !it.deleted && !!it.deadline;
+      if(!wantsEvent && it.gcalEventId){ toDelete.push(it); }
+      else if(wantsEvent && (it.updatedAt||0) > (it.gcalSyncedAt||0)){ toUpsert.push(it); }
+    });
+    if(toDelete.length===0 && toUpsert.length===0) return Promise.resolve();
+
+    var chain = Promise.resolve();
+    toDelete.forEach(function(it){
+      chain = chain.then(function(){
+        return deleteCalendarEvent(it.gcalEventId).then(function(){
+          it.gcalEventId = null;
+          it.gcalSyncedAt = Date.now();
+        });
+      });
+    });
+    toUpsert.forEach(function(it){
+      chain = chain.then(function(){ return upsertCalendarEvent(it); });
+    });
+    return chain;
+  }
+
   function ensureFreshToken(cb){
     if(Date.now() < drive.tokenExpiry){ cb(); return; }
     drive.tokenClient.callback = function(resp){
@@ -1109,7 +1214,7 @@
       setDriveStatus("pending","Offline — will sync when back online");
       return;
     }
-    if(!drive.fileId){ createDriveFile(); return; }
+    if(!drive.fileId){ ensureCalendar().then(syncCalendarEvents).then(createDriveFile); return; }
     ensureFreshToken(function(){
       setDriveStatus("pending","Saving…");
       pullMergePush();
@@ -1128,6 +1233,7 @@
     drive.connected = false;
     drive.accessToken = null;
     drive.fileId = null;
+    drive.calendarId = null;
     drive.pendingSync = false;
     document.getElementById("btn-drive-connect").style.display = "";
     document.getElementById("btn-drive-disconnect").style.display = "none";
